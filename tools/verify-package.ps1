@@ -129,16 +129,15 @@ try {
             }
             $smlVersion=$sml[0].SemVersion
             $stable='(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)'
-            $smlPattern=if ($usesRange) { '\A>=('+$stable+') <('+$stable+')\z' } else { '\A'+$stable+'\z' }
+            $smlPattern=if ($usesRange) { '\A\^('+$stable+')\z' } else { '\A'+$stable+'\z' }
             if ($smlVersion -isnot [string] -or $smlVersion -cnotmatch $smlPattern) {
-                if ($usesRange) { throw 'This release requires a bounded stable SML patch range using explicit >= and < comparators.' }
+                if ($usesRange) { throw 'This release requires one SMR-compatible stable SML caret range.' }
                 throw 'This release requires an exact stable SML version in X.Y.Z form.'
             }
             if ($usesRange) {
-                $lower=$null; $upper=$null
-                if (![version]::TryParse($Matches[1],[ref]$lower) -or ![version]::TryParse($Matches[2],[ref]$upper) -or
-                    $lower.Major -ne $upper.Major -or [long]$lower.Minor + 1 -ne $upper.Minor -or $upper.Build -ne 0) {
-                    throw 'This release requires a bounded stable SML patch range ending before the next minor.'
+                $lower=$null
+                if (![version]::TryParse($Matches[1],[ref]$lower) -or $lower.Major -le 0) {
+                    throw 'This release requires a stable caret range with a positive major version.'
                 }
             } else {
                 [uint32]$versionPart=0

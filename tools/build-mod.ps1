@@ -21,7 +21,7 @@ if (![uint32]::TryParse([string]$baseline.GameChangelist,[ref]$expectedChangelis
     throw 'Invalid concrete build baseline.'
 }
 if ($LegacyCL502094) { throw 'Use the retained beta.2 checkout for legacy CL502094 builds.' }
-$smlParsed=[version]$smlPin; $smlRuntime=">=$smlPin <$($smlParsed.Major).$($smlParsed.Minor+1).0"
+$smlRuntime="^$smlPin"
 if ($pluginMetadata.GameVersion -cne ">=$expectedChangelist") {
     throw "The runtime game minimum must match the tested build baseline CL$expectedChangelist."
 }
@@ -61,7 +61,7 @@ if ($projectMetadata.EngineAssociation -ne '5.6.1-CSS' -or
 $requiredSml=@($pluginMetadata.Plugins | Where-Object { $_.Name -ceq 'SML' })
 if ($requiredSml.Count -ne 1 -or $requiredSml[0].Enabled -isnot [bool] -or !$requiredSml[0].Enabled -or $requiredSml[0].Optional -eq $true -or
     $requiredSml[0].SemVersion -isnot [string] -or $requiredSml[0].SemVersion -cne $smlRuntime) {
-    throw "FactoryFPV.uplugin must require the tested SML minor series with runtime range $smlRuntime."
+    throw "FactoryFPV.uplugin must require the tested SML major series with runtime range $smlRuntime."
 }
 if ($smlMetadata.SemVersion -cne $smlPin -or $smlMetadata.VersionName -cne $smlPin) {
     throw "Toolchain mismatch. Build against SML $smlPin. The starter reports $($smlMetadata.SemVersion)."

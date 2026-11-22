@@ -4,7 +4,7 @@ Factory FPV adds a remotely piloted FPV quadcopter to Satisfactory. It supports 
 
 ![Factory FPV racing over a factory with the next gate highlighted in pink](https://raw.githubusercontent.com/drumline18/factory-fpv/116020df0ecffc7653d2a6c2728952d36414c1a6/media/factory-race.jpg)
 
-This source snapshot corresponds to the Windows Steam single-player `0.3.0-beta.3` candidate, tested on Satisfactory 1.2.5.1 (CL520140) with Satisfactory Mod Loader 3.12.1. The compatibility metadata accepts game changelists from CL520140 onward and SML versions >=3.12.1 and <3.13.0. These ranges do not guarantee that future native game builds will be compatible. The [playable releases on SMR](https://ficsit.app/mod/factoryFPV) include the cooked Unreal assets. This repository contains the C++ source, portable tests, Windows radio probe and build tools. Factory FPV is an unofficial community mod.
+This source snapshot corresponds to the Windows Steam single-player `0.3.0-beta.3` candidate, tested on Satisfactory 1.2.5.1 (CL520140) with Satisfactory Mod Loader 3.12.1. The compatibility metadata accepts game changelists from CL520140 onward and SML `^3.12.1` (stable 3.x releases from 3.12.1, not 4.x). This is the supported range syntax for the SMR upload validator. These ranges do not guarantee that future native game builds will be compatible. The [playable releases on SMR](https://ficsit.app/mod/factoryFPV) include the cooked Unreal assets. This repository contains the C++ source, portable tests, Windows radio probe and build tools. Factory FPV is an unofficial community mod.
 
 ## Run the portable tests
 

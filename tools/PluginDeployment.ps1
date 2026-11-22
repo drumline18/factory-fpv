@@ -211,7 +211,7 @@ function Assert-FPVTargetCompatibility {
         throw 'Factory FPV must declare one exact Satisfactory changelist, such as 513885.0.0.'
     }
     $stable='(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)'
-    $smlPattern=if ($usesRange) { '\A>=('+$stable+') <('+$stable+')\z' } else { '\A'+$stable+'\z' }
+    $smlPattern=if ($usesRange) { '\A\^('+$stable+')\z' } else { '\A'+$stable+'\z' }
     $smlReference=@($Descriptor.Plugins | Where-Object { $_.Name -ceq 'SML' })
     if ($smlReference.Count -ne 1 -or $smlReference[0].Enabled -isnot [bool] -or !$smlReference[0].Enabled -or $smlReference[0].Optional -eq $true -or
         $smlReference[0].SemVersion -isnot [string] -or $smlReference[0].SemVersion -cnotmatch $smlPattern) {
@@ -235,14 +235,12 @@ function Assert-FPVTargetCompatibility {
     $installedSml=Read-FPVCompatibilityMetadata $Workspace (Join-Path $sml 'SML.uplugin') 'installed SML descriptor'
     $smlMatches=$installedSml.SemVersion -ceq $expectedSml
     if ($usesRange) {
-        $actual=$null; $floor=$null; $ceiling=$null
+        $actual=$null; $floor=$null
         $declaration=[regex]::Match($expectedSml,$smlPattern)
         $smlMatches=$installedSml.SemVersion -cmatch ('\A'+$stable+'\z') -and
             [version]::TryParse([string]$installedSml.SemVersion,[ref]$actual) -and
             [version]::TryParse($declaration.Groups[1].Value,[ref]$floor) -and
-            [version]::TryParse($declaration.Groups[2].Value,[ref]$ceiling) -and
-            $ceiling.Major -eq $floor.Major -and $ceiling.Minor -eq ([long]$floor.Minor + 1) -and $ceiling.Build -eq 0 -and
-            $actual -ge $floor -and $actual -lt $ceiling
+            $floor.Major -gt 0 -and $actual -ge $floor -and $actual.Major -eq $floor.Major
     }
     if (!$smlMatches -or $installedSml.VersionName -cne $installedSml.SemVersion) {
         throw "Factory FPV requires SML $expectedSml. The isolated SML descriptor reports SemVersion '$($installedSml.SemVersion)' and VersionName '$($installedSml.VersionName)'."

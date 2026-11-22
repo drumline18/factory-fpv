@@ -33,7 +33,8 @@ bool FFactoryFPVTargetCompatibilityTest::RunTest(const FString&) {
     TestTrue(TEXT("The dependency accepts the qualified SML release"), SMLDependency->Matches(FVersion(3, 12, 1)));
     TestTrue(TEXT("The dependency accepts the next stable SML patch"), SMLDependency->Matches(FVersion(3, 12, 2)));
     TestFalse(TEXT("The dependency refuses the preceding stable patch"), SMLDependency->Matches(FVersion(3, 12, 0)));
-    TestFalse(TEXT("The dependency refuses the next minor series"), SMLDependency->Matches(FVersion(3, 13, 0)));
+    TestTrue(TEXT("The dependency accepts the next stable minor series"), SMLDependency->Matches(FVersion(3, 13, 0)));
+    TestFalse(TEXT("The dependency refuses the next major series"), SMLDependency->Matches(FVersion(4, 0, 0)));
     TestFalse(TEXT("The dependency refuses a prerelease of the same SML version"), SMLDependency->Matches(Prerelease));
     return true;
 }

@@ -166,10 +166,10 @@ if ($baseline.MinHookNoticesVerified) {
         $metadata.Version=86
         $metadata.VersionName=$metadata.SemVersion='0.3.0-beta.3'
         $metadata.GameVersion='>=520140'
-        $dependency.SemVersion='>=3.12.1 <3.13.0'
+        $dependency.SemVersion='^3.12.1'
     }
     Expect-Acceptance 'Current Windows candidate accepts documented range syntax' {
-        & $verify -Archive $range -Strict -ExpectedGameVersion '>=520140' -ExpectedSmlVersion '>=3.12.1 <3.13.0'
+        & $verify -Archive $range -Strict -ExpectedGameVersion '>=520140' -ExpectedSmlVersion '^3.12.1'
     }
     $unbounded=New-CompatibilityFixture -Name 'current-unbounded-loader' -Edit {
         param($metadata,$dependency)
@@ -177,7 +177,7 @@ if ($baseline.MinHookNoticesVerified) {
         $metadata.GameVersion='>=520140'
         $dependency.SemVersion='>=3.12.1'
     }
-    Expect-Rejection 'Candidate rejects an unbounded loader range' { & $verify -Archive $unbounded -Strict } 'bounded stable SML patch range'
+    Expect-Rejection 'Candidate rejects an unbounded loader range' { & $verify -Archive $unbounded -Strict } 'SMR-compatible stable SML caret range'
     $exact=New-CompatibilityFixture -Name 'exact-compatibility'
     Expect-Acceptance 'Exact compatible version metadata and report' {
         $result=& $verify -Archive $exact -Strict -ExpectedGameVersion '513885.0.0' -ExpectedSmlVersion '3.12.0' -PassThru
@@ -188,10 +188,10 @@ if ($baseline.MinHookNoticesVerified) {
         param($metadata,$dependency)
         $metadata.Version=66
         $metadata.GameVersion='>=513885'
-        $dependency.SemVersion='>=3.12.0 <3.13.0'
+        $dependency.SemVersion='^3.12.0'
     }
     Expect-Acceptance 'Code 66 retains historical version range support' {
-        & $verify -Archive $fixture -Strict -ExpectedGameVersion '>=513885' -ExpectedSmlVersion '>=3.12.0 <3.13.0'
+        & $verify -Archive $fixture -Strict -ExpectedGameVersion '>=513885' -ExpectedSmlVersion '^3.12.0'
     }
     $fixture=New-CompatibilityFixture -Name 'game-version-range' -Edit { param($metadata) $metadata.GameVersion='>=513885' }
     Expect-Rejection 'Game version ranges are refused from code 67' { & $verify -Archive $fixture -Strict } 'exact GameVersion changelist'
@@ -199,7 +199,7 @@ if ($baseline.MinHookNoticesVerified) {
     Expect-Rejection 'A bare changelist is not the complete game version' { & $verify -Archive $fixture -Strict } 'exact GameVersion changelist'
     $fixture=New-CompatibilityFixture -Name 'game-version-overflow' -Edit { param($metadata) $metadata.GameVersion='2147483648.0.0' }
     Expect-Rejection 'Out-of-range changelist' { & $verify -Archive $fixture -Strict } 'exact GameVersion changelist'
-    $fixture=New-CompatibilityFixture -Name 'sml-version-range' -Edit { param($metadata,$dependency) $dependency.SemVersion='>=3.12.0 <3.13.0' }
+    $fixture=New-CompatibilityFixture -Name 'sml-version-range' -Edit { param($metadata,$dependency) $dependency.SemVersion='^3.12.0' }
     Expect-Rejection 'SML dependency ranges are refused from code 67' { & $verify -Archive $fixture -Strict } 'exact stable SML version'
     $fixture=New-CompatibilityFixture -Name 'sml-version-preview' -Edit { param($metadata,$dependency) $dependency.SemVersion='3.12.0-rc.1' }
     Expect-Rejection 'SML prereleases are not stable dependency versions' { & $verify -Archive $fixture -Strict } 'exact stable SML version'

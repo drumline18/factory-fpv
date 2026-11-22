@@ -205,14 +205,16 @@ function Assert-FPVTargetCompatibility {
         }
         return
     }
-    $declaredGame=[regex]::Match([string]$Descriptor.GameVersion,'\A([1-9][0-9]{0,9})\.0\.0\z')
+    $usesRange=$Descriptor.SemVersion -ceq '0.3.0-beta.3' -or $Descriptor.Version -ge 86; $gamePattern=if ($usesRange) { '\A>=([1-9][0-9]{0,9})\z' } else { '\A([1-9][0-9]{0,9})\.0\.0\z' }; $declaredGame=[regex]::Match([string]$Descriptor.GameVersion,$gamePattern)
     $expectedChangelist=[uint32]0
     if (!$declaredGame.Success -or ![uint32]::TryParse($declaredGame.Groups[1].Value,[ref]$expectedChangelist)) {
         throw 'Factory FPV must declare one exact Satisfactory changelist, such as 513885.0.0.'
     }
+    $stable='(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)'
+    $smlPattern=if ($usesRange) { '\A>=('+$stable+') <('+$stable+')\z' } else { '\A'+$stable+'\z' }
     $smlReference=@($Descriptor.Plugins | Where-Object { $_.Name -ceq 'SML' })
     if ($smlReference.Count -ne 1 -or $smlReference[0].Enabled -isnot [bool] -or !$smlReference[0].Enabled -or $smlReference[0].Optional -eq $true -or
-        $smlReference[0].SemVersion -isnot [string] -or $smlReference[0].SemVersion -cnotmatch '\A(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\z') {
+        $smlReference[0].SemVersion -isnot [string] -or $smlReference[0].SemVersion -cnotmatch $smlPattern) {
         throw 'Factory FPV must declare one enabled, exact SML version, such as 3.12.0.'
     }
     $expectedSml=$smlReference[0].SemVersion
@@ -225,13 +227,24 @@ function Assert-FPVTargetCompatibility {
         $build.GameVersion -isnot [string] -or [string]::IsNullOrWhiteSpace($build.GameVersion)) {
         throw 'The isolated Steam build metadata is missing a valid changelist or game version.'
     }
-    if ($build.Changelist -ne $expectedChangelist) {
+    if ((!$usesRange -and $build.Changelist -ne $expectedChangelist) -or ($usesRange -and $build.Changelist -lt $expectedChangelist)) {
         throw "Factory FPV requires Satisfactory CL$expectedChangelist. The isolated Steam build is CL$($build.Changelist)."
     }
 
     $sml=Join-Path $game 'FactoryGame/Mods/SML'
     $installedSml=Read-FPVCompatibilityMetadata $Workspace (Join-Path $sml 'SML.uplugin') 'installed SML descriptor'
-    if ($installedSml.SemVersion -cne $expectedSml -or $installedSml.VersionName -cne $expectedSml) {
+    $smlMatches=$installedSml.SemVersion -ceq $expectedSml
+    if ($usesRange) {
+        $actual=$null; $floor=$null; $ceiling=$null
+        $declaration=[regex]::Match($expectedSml,$smlPattern)
+        $smlMatches=$installedSml.SemVersion -cmatch ('\A'+$stable+'\z') -and
+            [version]::TryParse([string]$installedSml.SemVersion,[ref]$actual) -and
+            [version]::TryParse($declaration.Groups[1].Value,[ref]$floor) -and
+            [version]::TryParse($declaration.Groups[2].Value,[ref]$ceiling) -and
+            $ceiling.Major -eq $floor.Major -and $ceiling.Minor -eq ([long]$floor.Minor + 1) -and $ceiling.Build -eq 0 -and
+            $actual -ge $floor -and $actual -lt $ceiling
+    }
+    if (!$smlMatches -or $installedSml.VersionName -cne $installedSml.SemVersion) {
         throw "Factory FPV requires SML $expectedSml. The isolated SML descriptor reports SemVersion '$($installedSml.SemVersion)' and VersionName '$($installedSml.VersionName)'."
     }
     $smlBinaries=Join-Path $sml 'Binaries/Win64'
@@ -248,11 +261,11 @@ function Assert-FPVTargetCompatibility {
     foreach ($binary in @($steamExe,$factoryGameDll)) {
         if (!(Test-Path -LiteralPath $binary -PathType Leaf)) { throw "Missing isolated Steam binary: $binary" }
         $productVersion=[Diagnostics.FileVersionInfo]::GetVersionInfo($binary).ProductVersion
-        if (!$productVersion -or !$productVersion.EndsWith("-CL-$expectedChangelist",[StringComparison]::Ordinal)) {
-            throw "The isolated Steam binary does not confirm CL$expectedChangelist in its product version: $binary"
+        if (!$productVersion -or !$productVersion.EndsWith("-CL-$($build.Changelist)",[StringComparison]::Ordinal)) {
+            throw "The isolated Steam binary does not confirm CL$($build.Changelist) in its product version: $binary"
         }
     }
-    return [pscustomobject]@{GameChangelist=$expectedChangelist;GameVersion=$build.GameVersion;SmlVersion=$expectedSml}
+    return [pscustomobject]@{GameChangelist=$build.Changelist;GameVersion=$build.GameVersion;SmlVersion=$installedSml.SemVersion}
 }
 
 function Invoke-FPVPluginDeployment {

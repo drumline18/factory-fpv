@@ -3,17 +3,27 @@ param(
     [Parameter(Mandatory)][string]$EngineRoot,
     [string]$StarterRoot,
     [ValidateRange(1,32)][int]$MaxParallelActions=2,
-    [switch]$Package
+    [switch]$Package, [switch]$Preflight,
+    [switch]$LegacyCL502094
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'SyncModSource.ps1')
 $source = Join-Path $PSScriptRoot '../Mods/FactoryFPV'
 $pluginMetadata=Get-Content -LiteralPath (Join-Path $source 'FactoryFPV.uplugin') -Raw | ConvertFrom-Json
-$gameMatch=[regex]::Match([string]$pluginMetadata.GameVersion,'\A([1-9][0-9]{0,9})\.0\.0\z')
+$baseline=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'build-baseline.json') -Raw | ConvertFrom-Json
 $expectedChangelist=[uint32]0
-if (!$gameMatch.Success -or ![uint32]::TryParse($gameMatch.Groups[1].Value,[ref]$expectedChangelist)) {
-    throw 'FactoryFPV.uplugin must declare one exact Satisfactory changelist.'
+$engineFloor=[uint32]0
+$smlPin=[string]$baseline.SmlVersion
+if (![uint32]::TryParse([string]$baseline.GameChangelist,[ref]$expectedChangelist) -or
+    $expectedChangelist -eq 0 -or ![uint32]::TryParse([string]$baseline.MinEngineBuild,[ref]$engineFloor) -or
+    $engineFloor -eq 0 -or $smlPin -cnotmatch '\A(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\z') {
+    throw 'Invalid concrete build baseline.'
+}
+if ($LegacyCL502094) { throw 'Use the retained beta.2 checkout for legacy CL502094 builds.' }
+$smlParsed=[version]$smlPin; $smlRuntime=">=$smlPin <$($smlParsed.Major).$($smlParsed.Minor+1).0"
+if ($pluginMetadata.GameVersion -cne ">=$expectedChangelist") {
+    throw "The runtime game minimum must match the tested build baseline CL$expectedChangelist."
 }
 if (!$StarterRoot) {
     $namedStarter=Join-Path $PSScriptRoot "../.deps/SatisfactoryModLoader-CL$expectedChangelist"
@@ -43,18 +53,23 @@ if ($starterChangelist -cne [string]$expectedChangelist) {
 }
 if ($projectMetadata.EngineAssociation -ne '5.6.1-CSS' -or
     $engineMetadata.MajorVersion -ne 5 -or $engineMetadata.MinorVersion -ne 6 -or $engineMetadata.PatchVersion -ne 1 -or
-    $engineMetadata.BranchName -notlike '*5.6.1-CSS*' -or
+    $engineMetadata.Changelist -lt $engineFloor -or $engineMetadata.BranchName -notlike '*5.6.1-CSS*' -or
     !@($projectMetadata.Modules | Where-Object { $_.Name -eq 'FactoryGame' -and $_.Type -eq 'Runtime' }).Count -or
     !@($projectMetadata.Modules | Where-Object { $_.Name -eq 'FactoryEditor' }).Count) {
-    throw 'Toolchain mismatch. Use the Satisfactory starter with UE 5.6.1-CSS.'
+    throw "Toolchain mismatch. Use the Satisfactory starter with UE 5.6.1-CSS build $engineFloor or newer."
 }
 $requiredSml=@($pluginMetadata.Plugins | Where-Object { $_.Name -ceq 'SML' })
 if ($requiredSml.Count -ne 1 -or $requiredSml[0].Enabled -isnot [bool] -or !$requiredSml[0].Enabled -or $requiredSml[0].Optional -eq $true -or
-    $requiredSml[0].SemVersion -isnot [string] -or $requiredSml[0].SemVersion -cnotmatch '\A(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\z') {
-    throw 'FactoryFPV.uplugin must require one exact stable SML release.'
+    $requiredSml[0].SemVersion -isnot [string] -or $requiredSml[0].SemVersion -cne $smlRuntime) {
+    throw "FactoryFPV.uplugin must require the tested SML minor series with runtime range $smlRuntime."
 }
-if ($smlMetadata.SemVersion -cne $requiredSml[0].SemVersion -or $smlMetadata.VersionName -cne $requiredSml[0].SemVersion) {
-    throw "Toolchain mismatch. Factory FPV requires SML $($requiredSml[0].SemVersion). The starter reports $($smlMetadata.SemVersion)."
+if ($smlMetadata.SemVersion -cne $smlPin -or $smlMetadata.VersionName -cne $smlPin) {
+    throw "Toolchain mismatch. Build against SML $smlPin. The starter reports $($smlMetadata.SemVersion)."
+}
+
+if ($Preflight) {
+    [pscustomobject]@{BuildChangelist=$expectedChangelist;BuildSml=$smlPin;EngineBuild=$engineMetadata.Changelist;RuntimeGame=$pluginMetadata.GameVersion;RuntimeSml=$requiredSml[0].SemVersion}
+    return
 }
 
 # Build the pinned permissive dependency before mirroring its ignored library.
@@ -65,7 +80,6 @@ if ($smlMetadata.SemVersion -cne $requiredSml[0].SemVersion -or $smlMetadata.Ver
 $stagedPlugin=Join-Path $starter 'Mods/FactoryFPV'
 $sync=Sync-ModSource -SourcePath $source -DestinationPath $stagedPlugin
 Write-Output "FactoryFPV source sync: $($sync.Copied) copied, $($sync.Unchanged) unchanged, $($sync.RemovedFiles) stale files removed."
-
 $previousPSModulePath=$env:PSModulePath
 try {
     # UBT launches Windows PowerShell 5 for SDK hooks. A PS7 host can otherwise
@@ -79,7 +93,7 @@ try {
         $packageArgs = @(
             "-ScriptsForProject=$project", 'PackagePlugin', "-Project=$project", '-DLCName=FactoryFPV',
             '-Target=FactoryGameSteam', '-platform=Win64', '-clientconfig=Shipping', '-build',
-            '-nocompileeditor', '-installed', '-utf8output', "-UbtArgs=-MaxParallelActions=$MaxParallelActions -Compiler=VisualStudio2022"
+            '-nocompileeditor', '-installed', '-utf8output', "-UbtArgs=-MaxParallelActions=$MaxParallelActions -Compiler=VisualStudio2022 -DisableAdaptiveUnity"
         )
         & $uat @packageArgs
         if ($LASTEXITCODE -ne 0) { throw "Alpakit packaging failed ($LASTEXITCODE)." }

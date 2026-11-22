@@ -4,7 +4,7 @@ Factory FPV adds a remotely piloted FPV quadcopter to Satisfactory. It supports 
 
 ![Factory FPV racing over a factory with the next gate highlighted in pink](https://raw.githubusercontent.com/drumline18/factory-fpv/116020df0ecffc7653d2a6c2728952d36414c1a6/media/factory-race.jpg)
 
-This source snapshot corresponds to the `0.3.0-beta.2` Windows Steam single-player release, tested with Satisfactory 1.2.5.0 (CL517554) and Satisfactory Mod Loader 3.12.0. Beta 2 fixes a save-load crash when Quick Blueprint 1.9.0 is installed alongside Factory FPV. The [playable release on SMR](https://ficsit.app/mod/E3qDdLAjVgFq7B/version/8CdyqbfTrgADix) includes the cooked Unreal assets. This repository contains the C++ source, portable tests, Windows radio probe and build tools. Factory FPV is an unofficial community mod.
+This source snapshot corresponds to the Windows Steam single-player `0.3.0-beta.3` candidate, tested on Satisfactory 1.2.5.1 (CL520140) with Satisfactory Mod Loader 3.12.1. The compatibility metadata accepts game changelists from CL520140 onward and SML versions >=3.12.1 and <3.13.0. These ranges do not guarantee that future native game builds will be compatible. The [playable releases on SMR](https://ficsit.app/mod/factoryFPV) include the cooked Unreal assets. This repository contains the C++ source, portable tests, Windows radio probe and build tools. Factory FPV is an unofficial community mod.
 
 ## Run the portable tests
 
@@ -20,9 +20,9 @@ The tests cover flight math, radio calibration and switch behavior, audio synthe
 
 ## Build for Satisfactory
 
-A full game package also requires the matching CL517554 Satisfactory modding starter with SML 3.12.0, Unreal Engine 5.6.1-CSS, MSVC Build Tools, a Windows SDK, the matching Wwise integration, and the original plugin's Unreal content. See the [Satisfactory modding setup guide](https://docs.ficsit.app/satisfactory-modding/latest/Development/BeginnersGuide/dependencies.html) for the separate toolchain setup.
+A full game package also requires the matching CL520140 Satisfactory modding starter with SML 3.12.1, Unreal Engine 5.6.1-CSS build 87 or newer, MSVC Build Tools, a Windows SDK, the matching Wwise integration, and the original plugin's Unreal content. See the [Satisfactory modding setup guide](https://docs.ficsit.app/satisfactory-modding/latest/Development/BeginnersGuide/dependencies.html) for the separate toolchain setup.
 
-The development build script expects the starter and Build Tools under `.deps/` inside the checkout. With the matching toolchain and licensed asset inputs, `tools/build-mod.ps1 -EngineRoot .deps/UE-CSS -Package` builds and cooks the Windows Steam plugin. The public source snapshot omits the art, so a complete release cannot be rebuilt from this repository alone.
+The build baseline is separate from runtime compatibility and is recorded in [tools/build-baseline.json](tools/build-baseline.json). The build script accepts an explicit `-StarterRoot` and `-EngineRoot`; use `-Preflight` to verify them before packaging. With the matching toolchain and licensed asset inputs, `tools/build-mod.ps1 -EngineRoot .deps/UE-CSS -Package` builds and cooks the Windows Steam plugin. The public source snapshot omits the art, so a complete release cannot be rebuilt from this repository alone.
 
 ## Credits and licenses
 

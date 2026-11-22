@@ -3,6 +3,7 @@
 #include "FactoryFPVRaceCourseRegistry.h"
 #include "FactoryFPVRaceGate.h"
 #include "FactoryFPVEquipment.h"
+#include "FGCategory.h"
 #include "Unlocks/FGUnlockRecipe.h"
 #include "Engine/Texture2D.h"
 #include "Misc/AutomationTest.h"
